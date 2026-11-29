@@ -1,14 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  LabelList,
-  ReferenceLine,
-  XAxis,
-  YAxis,
-  type LabelProps,
-} from "recharts";
+import { Bar, BarChart, LabelList, XAxis, YAxis } from "recharts";
 
 import { LOGO } from "@/lib/constants";
 import {
@@ -57,47 +48,6 @@ function Titulo({ children }: { children: ReactNode }) {
   );
 }
 
-/** 1, 2, 2,5 ou 5 × potência de 10 mais próximo (passo de eixo "redondo"). */
-function passoRedondo(bruto: number): number {
-  if (!(bruto > 0)) return 1;
-  const base = Math.pow(10, Math.floor(Math.log10(bruto)));
-  const r = bruto / base;
-  return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * base;
-}
-
-/** Valor em cima de cada barra, numa etiqueta verde como no gráfico original. */
-function EtiquetaValor(props: LabelProps) {
-  const x = Number(props.x ?? 0);
-  const y = Number(props.y ?? 0);
-  const w = Number(props.width ?? 0);
-  const texto = numero(Number(props.value ?? 0), 1);
-  const largura = texto.length * 5.6 + 8;
-  return (
-    <g>
-      <rect
-        x={x + w / 2 - largura / 2}
-        y={y - 19}
-        width={largura}
-        height={15}
-        rx={2}
-        fill="#a9d18e"
-        stroke="#5b9bd5"
-        strokeWidth={0.8}
-      />
-      <text
-        x={x + w / 2}
-        y={y - 8}
-        textAnchor="middle"
-        fontSize={9}
-        fontWeight={600}
-        fill="#1f2937"
-      >
-        {texto}
-      </text>
-    </g>
-  );
-}
-
 function Resumo({ titulo, valor }: { titulo: string; valor: string }) {
   return (
     <div className="rounded-lg bg-gray-50 px-2 py-2">
@@ -113,10 +63,6 @@ export function PropostaDocumento({ p }: { p: Proposta }) {
   const totalAno = meses.reduce((t, m) => t + m.kwh, 0);
   const maior = meses.reduce((a, b) => (b.kwh > a.kwh ? b : a));
   const menor = meses.reduce((a, b) => (b.kwh < a.kwh ? b : a));
-  // Eixo como no original: 5 faixas "redondas" acima do maior mês (2.000 kWh → 0 a 2.500)
-  const faixa = passoRedondo(Math.max(...meses.map((m) => m.kwh)) / 5);
-  const eixoMax = Math.max(faixa, Math.ceil((maior.kwh * 1.05) / faixa) * faixa);
-  const eixoTicks = Array.from({ length: Math.round(eixoMax / faixa) + 1 }, (_, i) => i * faixa);
   const eco = calcularEconomia(p);
   const outros = p.outrosItens
     .split("\n")
@@ -196,57 +142,42 @@ export function PropostaDocumento({ p }: { p: Proposta }) {
           produção média mensal estimada de <strong>{numero(p.geracaoMensal)} kWh</strong>.
         </p>
         <div className="mt-8 overflow-hidden rounded-lg border border-[#0a7f72]/30">
-          <p className="bg-[#0a7f72] py-2 text-center text-[11pt] font-bold uppercase tracking-wide text-white">
+          <p className="bg-[#0a7f72] py-2.5 text-center text-[12pt] font-bold uppercase tracking-wide text-white">
             Estimativa de energia gerada mensalmente
           </p>
-          <p className="bg-[#fff8b8] py-1.5 text-center text-[10pt] font-semibold text-gray-800">
+          <p className="bg-[#fff8b8] py-2 text-center text-[11pt] font-semibold text-gray-800">
             Estimativa média de {numero(p.geracaoMensal)} kWh/mês
           </p>
-          <div className="flex justify-center px-2 pb-2 pt-4">
+          <div className="flex justify-center px-3 pb-3 pt-6">
             <BarChart
-              width={640}
-              height={300}
+              width={660}
+              height={400}
               data={meses}
-              margin={{ top: 28, right: 12, left: 4, bottom: 0 }}
-              barCategoryGap="22%"
+              margin={{ top: 30, right: 4, left: 4, bottom: 4 }}
+              barCategoryGap="18%"
             >
-              <CartesianGrid vertical={false} stroke="#e5e7eb" />
               <XAxis
                 dataKey="mes"
-                tick={{ fontSize: 11, fill: "#374151", fontWeight: 600 }}
-                axisLine={{ stroke: "#d1d5db" }}
+                tick={{ fontSize: 13, fill: "#1f2937", fontWeight: 700 }}
+                axisLine={{ stroke: "#9ca3af" }}
                 tickLine={false}
+                tickMargin={8}
               />
-              <YAxis
-                domain={[0, eixoMax]}
-                ticks={eixoTicks}
-                tickFormatter={(v: number) => numero(v, 1)}
-                tick={{ fontSize: 9.5, fill: "#6b7280" }}
-                axisLine={false}
-                tickLine={false}
-                width={52}
-              />
-              <ReferenceLine
-                y={p.geracaoMensal}
-                stroke="#f59e0b"
-                strokeDasharray="5 4"
-                strokeWidth={1.5}
-              />
-              <Bar dataKey="kwh" fill="#3b8fd6" radius={[3, 3, 0, 0]} isAnimationActive={false}>
-                <LabelList dataKey="kwh" content={EtiquetaValor} />
+              <YAxis hide domain={[0, (max: number) => max * 1.08]} />
+              <Bar dataKey="kwh" fill="#0a7f72" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                <LabelList
+                  dataKey="kwh"
+                  position="top"
+                  offset={8}
+                  fontSize={12}
+                  fontWeight={700}
+                  fill="#071f19"
+                  formatter={(v: number) => numero(v)}
+                />
               </Bar>
             </BarChart>
           </div>
-          <div className="flex items-center justify-center gap-5 border-t border-gray-100 py-2 text-[9pt] text-gray-600">
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#3b8fd6]" /> Geração prevista
-              (kWh)
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block w-4 border-t-2 border-dashed border-[#f59e0b]" /> Média
-              mensal
-            </span>
-          </div>
+          <p className="pb-3 text-center text-[9pt] text-gray-500">Geração prevista em kWh</p>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-3 text-center">
           <Resumo titulo="Total no ano" valor={`${numero(totalAno)} kWh`} />
