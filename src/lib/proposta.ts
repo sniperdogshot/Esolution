@@ -11,6 +11,7 @@ export interface Proposta {
   geracaoMensal: number; // kWh/mês estimados
   qtdPaineis: number;
   potenciaPainelW: number;
+  produtividade: number; // kWh gerados por kWp instalado, por mês, no local
   modeloPainel: string;
   garantiaPainelAnos: number;
   inversor: string;
@@ -68,11 +69,11 @@ export const REAJUSTES_ENEL: [number, number][] = [
 export const REAJUSTE_MEDIO =
   Math.round((REAJUSTES_ENEL.reduce((s, [, v]) => s + v, 0) / REAJUSTES_ENEL.length) * 100) / 100;
 
-/** Variação da geração ao longo do ano no Ceará (média = 1). Tirada da proposta modelo. */
-const SAZONALIDADE_BRUTA = [
-  1.017, 0.919, 0.9, 0.96, 0.98, 1.0, 1.017, 1.03, 1.06, 1.04, 1.04, 0.98,
-];
-const MEDIA_SAZ = SAZONALIDADE_BRUTA.reduce((s, v) => s + v, 0) / 12;
+/**
+ * Quanto cada mês gera em relação à média, no Ceará. Valores da proposta modelo:
+ * com 2.000 kWh/mês dá exatamente 2.034,3 · 1.837,4 · 1.800 · 1.920 · ... · 1.960.
+ */
+const SAZONALIDADE = [1.01715, 0.9187, 0.9, 0.96, 0.98, 1.0, 1.01715, 1.03, 1.06, 1.04, 1.04, 0.98];
 export const MESES = [
   "Jan",
   "Fev",
@@ -91,8 +92,15 @@ export const MESES = [
 export function geracaoPorMes(geracaoMensal: number) {
   return MESES.map((mes, i) => ({
     mes,
-    kwh: Math.round(((geracaoMensal * (SAZONALIDADE_BRUTA[i] ?? 1)) / MEDIA_SAZ) * 10) / 10,
+    kwh: Math.round(geracaoMensal * (SAZONALIDADE[i] ?? 1) * 10) / 10,
   }));
+}
+
+/** Geração esperada pela potência instalada (kWp × produtividade do local). */
+export function geracaoPelaPotencia(
+  p: Pick<Proposta, "qtdPaineis" | "potenciaPainelW" | "produtividade">,
+): number {
+  return Math.round((potenciaKwp(p) * p.produtividade) / 10) * 10;
 }
 
 export function hojeISO(): string {
@@ -108,6 +116,8 @@ export function propostaPadrao(): Proposta {
     data: hojeISO(),
     revisao: "01",
     geracaoMensal: 2000,
+    // 2.000 kWh ÷ 14,91 kWp na proposta modelo ≈ 134 kWh por kWp por mês (Ceará)
+    produtividade: 134,
     qtdPaineis: 21,
     potenciaPainelW: 710,
     modeloPainel: "PAINÉIS DAH 710W BIFACIAL N-TYPE TOPCON - TIER 1",
@@ -244,4 +254,26 @@ export function dataPorExtenso(iso: string): string {
 export function dataCurta(iso: string): string {
   const [y, m, d] = iso.split("-");
   return y && m && d ? `${d}/${m}/${y}` : iso;
+}
+
+/**
+ * Lê números digitados no jeito brasileiro: "29.800,50", "29800,5", "0,94", "5.81", "29.800".
+ * Vírgula é sempre decimal. Sem vírgula, ponto seguido de grupos de 3 dígitos é milhar
+ * ("29.800"); caso contrário é decimal ("0.94"). Devolve null se não for um número.
+ */
+export function lerNumeroBR(texto: string): number | null {
+  const s = texto.replace(/[^\d.,-]/g, "");
+  if (!/\d/.test(s)) return null;
+  let normal: string;
+  if (s.includes(",")) {
+    normal = s.replace(/\./g, "").replace(",", ".").replace(/,/g, "");
+  } else if (s.includes(".")) {
+    const partes = s.split(".");
+    const milhar = partes.length > 1 && partes.slice(1).every((p) => p.length === 3);
+    normal = milhar ? partes.join("") : s;
+  } else {
+    normal = s;
+  }
+  const n = Number(normal);
+  return Number.isFinite(n) ? n : null;
 }

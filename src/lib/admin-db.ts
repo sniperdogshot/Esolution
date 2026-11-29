@@ -375,7 +375,8 @@ function shouldUseMock(): boolean {
   return true;
 }
 
-function getPool(): Pool {
+/** Pool de conexão com o banco (DATABASE_URL). Usado pelo painel e pelo robô do WhatsApp. */
+export function getPool(): Pool {
   if (pool) return pool;
   const connectionString = process.env["DATABASE_URL"] as string;
   const host = new URL(connectionString).hostname;

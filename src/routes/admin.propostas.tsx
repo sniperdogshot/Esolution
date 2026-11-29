@@ -3,8 +3,11 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { FileDown, RotateCcw } from "lucide-react";
 
 import { PropostaDocumento } from "@/components/admin/PropostaDocumento";
+import { cn } from "@/lib/utils";
 import {
   calcularEconomia,
+  geracaoPelaPotencia,
+  lerNumeroBR,
   numero,
   potenciaKwp,
   propostaPadrao,
@@ -175,6 +178,7 @@ function PropostasPage() {
           <Grupo titulo="Sistema">
             <Num
               label="Geração média por mês (kWh)"
+              seta={10}
               dica={
                 busca.conta
                   ? `Calculado pela conta de ${reais(busca.conta)} do lead. Ajuste se precisar.`
@@ -195,9 +199,13 @@ function PropostasPage() {
                 onChange={(v) => set("potenciaPainelW", v)}
               />
             </div>
-            <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
-              Potência do sistema: <strong>{numero(potenciaKwp(p), 2)} kWp</strong>
-            </p>
+            <ConferenciaPotencia p={p} usar={(v) => set("geracaoMensal", v)} />
+            <Num
+              label="Produtividade (kWh por kWp/mês)"
+              dica="Quanto cada kWp instalado gera por mês no local. No Ceará fica perto de 134."
+              valor={p.produtividade}
+              onChange={(v) => set("produtividade", v)}
+            />
             <Campo label="Modelo do painel">
               <input
                 className={inputCls}
@@ -237,6 +245,7 @@ function PropostasPage() {
           <Grupo titulo="Valores">
             <Num
               label="Valor à vista (R$)"
+              seta={100}
               passo={0.01}
               valor={p.valorAVista}
               onChange={(v) => set("valorAVista", v)}
@@ -244,6 +253,7 @@ function PropostasPage() {
             <div className="grid grid-cols-2 gap-3">
               <Num
                 label="Total no cartão (R$)"
+                seta={100}
                 passo={0.01}
                 valor={p.valorCartao}
                 onChange={(v) => set("valorCartao", v)}
@@ -302,6 +312,7 @@ function PropostasPage() {
               />
               <Num
                 label="Custo da troca (R$)"
+                seta={100}
                 passo={0.01}
                 valor={p.trocaInversorValor}
                 onChange={(v) => set("trocaInversorValor", v)}
@@ -371,6 +382,45 @@ function PropostasPage() {
   );
 }
 
+/**
+ * Mostra a potência dos painéis e quanto ela gera. Se não bater com a geração da proposta
+ * (mais de 5% de diferença), avisa e oferece corrigir com um clique.
+ */
+function ConferenciaPotencia({ p, usar }: { p: Proposta; usar: (v: number) => void }) {
+  const kwp = potenciaKwp(p);
+  const estimada = geracaoPelaPotencia(p);
+  const diferenca = p.geracaoMensal > 0 ? (estimada - p.geracaoMensal) / p.geracaoMensal : 0;
+  const bate = Math.abs(diferenca) <= 0.05;
+  return (
+    <div
+      className={cn(
+        "rounded-md px-3 py-2 text-sm",
+        bate ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-900",
+      )}
+    >
+      <p>
+        Potência do sistema: <strong>{numero(kwp, 2)} kWp</strong>, que gera cerca de{" "}
+        <strong>{numero(estimada)} kWh/mês</strong>.
+      </p>
+      {!bate && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <span>
+            A proposta diz {numero(p.geracaoMensal)} kWh/mês (
+            {diferenca > 0 ? "os painéis geram mais" : "faltam painéis"}).
+          </span>
+          <button
+            type="button"
+            onClick={() => usar(estimada)}
+            className="rounded border border-amber-600 bg-white px-2 py-0.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+          >
+            Usar {numero(estimada)} kWh
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const inputCls =
   "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500";
 
@@ -401,29 +451,73 @@ function Campo({
   );
 }
 
+/**
+ * Campo de número no formato brasileiro: aceita "29.800,50", deixa apagar e redigitar,
+ * formata ao sair do campo e muda o valor com as setas (Shift + seta = 10 passos).
+ */
 function Num({
   label,
   dica,
   valor,
   passo = 1,
+  seta = passo,
   onChange,
 }: {
   label: string;
   dica?: string | undefined;
   valor: number;
+  /** Menor unidade (define as casas decimais). */
   passo?: number;
+  /** Quanto cada toque na seta ↑/↓ muda o valor. */
+  seta?: number;
   onChange: (v: number) => void;
 }) {
+  const casas = passo < 1 ? 2 : 0;
+  const formatar = (n: number) => (Number.isFinite(n) ? numero(n, casas) : "");
+  const [texto, setTexto] = useState(() => formatar(valor));
+  const [editando, setEditando] = useState(false);
+
+  // Valor mudou por fora (rascunho, "Recomeçar", link do lead): mostra o novo.
+  useEffect(() => {
+    if (!editando) setTexto(formatar(valor));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valor, editando]);
+
+  const mudarPorPasso = (direcao: 1 | -1, vezes: number) => {
+    const novo = Math.max(0, Math.round((valor + direcao * seta * vezes) * 100) / 100);
+    onChange(novo);
+    setTexto(formatar(novo));
+  };
+
   return (
     <Campo label={label} dica={dica}>
       <input
-        type="number"
+        type="text"
         inputMode="decimal"
-        min={0}
-        step={passo}
-        className={inputCls}
-        value={Number.isFinite(valor) ? valor : ""}
-        onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+        autoComplete="off"
+        className={cn(inputCls, "tabular-nums")}
+        value={texto}
+        onFocus={(e) => {
+          setEditando(true);
+          e.currentTarget.select();
+        }}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          const n = lerNumeroBR(e.target.value);
+          if (n !== null && n >= 0) onChange(n);
+        }}
+        onBlur={() => {
+          setEditando(false);
+          setTexto(formatar(valor)); // campo vazio ou inválido volta ao último valor válido
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            mudarPorPasso(e.key === "ArrowUp" ? 1 : -1, e.shiftKey ? 10 : 1);
+          } else if (e.key === "Enter") {
+            e.currentTarget.blur();
+          }
+        }}
       />
     </Campo>
   );

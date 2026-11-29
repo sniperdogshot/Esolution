@@ -4,7 +4,9 @@ import {
   calcularEconomia,
   fioBPagoNoAno,
   dataPorExtenso,
+  geracaoPelaPotencia,
   geracaoPorMes,
+  lerNumeroBR,
   potenciaKwp,
   propostaPadrao,
   REAJUSTE_MEDIO,
@@ -17,11 +19,16 @@ describe("proposta", () => {
     expect(REAJUSTE_MEDIO).toBe(5.81);
   });
 
-  it("distribui a geração nos meses com média igual à informada", () => {
-    const meses = geracaoPorMes(2000);
-    expect(meses).toHaveLength(12);
-    const media = meses.reduce((s, m) => s + m.kwh, 0) / 12;
-    expect(media).toBeCloseTo(2000, 0);
+  it("distribui a geração nos meses igual ao gráfico da proposta modelo", () => {
+    expect(geracaoPorMes(2000).map((m) => m.kwh)).toEqual([
+      2034.3, 1837.4, 1800, 1920, 1960, 2000, 2034.3, 2060, 2120, 2080, 2080, 1960,
+    ]);
+  });
+
+  it("estima a geração pela potência instalada", () => {
+    const p = propostaPadrao();
+    expect(geracaoPelaPotencia(p)).toBe(2000); // 14,91 kWp × 134
+    expect(geracaoPelaPotencia({ ...p, qtdPaineis: 24 })).toBe(2280); // 17,04 kWp
   });
 
   it("reproduz as tarifas da planilha modelo nos 3 primeiros anos (Fio B subindo)", () => {
@@ -78,5 +85,25 @@ describe("proposta", () => {
 
   it("escreve a data por extenso", () => {
     expect(dataPorExtenso("2026-05-25")).toBe("25 de maio de 2026");
+  });
+
+  it.each([
+    ["29.800,50", 29800.5],
+    ["29800,5", 29800.5],
+    ["29.800", 29800],
+    ["1.234.567", 1234567],
+    ["0,94", 0.94],
+    ["0.94", 0.94],
+    ["5,81", 5.81],
+    ["5.81", 5.81],
+    ["R$ 34.270,00", 34270],
+    ["21", 21],
+    ["0", 0],
+  ])("lê %s como %s", (texto, esperado) => {
+    expect(lerNumeroBR(texto)).toBe(esperado);
+  });
+
+  it.each(["", "abc", "R$", ","])("recusa %s", (texto) => {
+    expect(lerNumeroBR(texto)).toBeNull();
   });
 });

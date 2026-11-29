@@ -1,7 +1,7 @@
 -- Esolution Database Schema
 -- Tabela principal de atendimentos/leads
 
--- Mantenha em sincronia com whatsapp-bot/models.py (o bot cria a tabela assim em produção).
+-- Mesma estrutura da tabela em produção (Supabase). O robô do WhatsApp fica em src/lib/whatsapp/.
 CREATE TABLE IF NOT EXISTS atendimentos (
     id SERIAL PRIMARY KEY,
     telefone VARCHAR(30) NOT NULL UNIQUE,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS atendimentos (
     equipamento TEXT,
     cidade VARCHAR(100),
     etapa VARCHAR(50) NOT NULL DEFAULT 'inicio',
-    -- Sem fuso, em UTC: é o que o bot grava (datetime.utcnow).
+    -- Sem fuso, em UTC: é o que o robô grava.
     criado_em TIMESTAMP DEFAULT (NOW() AT TIME ZONE 'utc'),
     atualizado_em TIMESTAMP DEFAULT (NOW() AT TIME ZONE 'utc')
 );
