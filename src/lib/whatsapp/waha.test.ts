@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { textoAvisoEspecialista, type Atendimento } from "./bot";
-import { lerMensagemWaha } from "./waha";
+import { lerMensagemWaha, telefoneDaRespostaLid } from "./waha";
 
 const aviso = (payload: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
   event: "message",
@@ -78,4 +78,18 @@ describe("aviso no grupo", () => {
     expect(t).toContain("não visível");
     expect(t).not.toContain("wa.me");
   });
+});
+
+describe("telefoneDaRespostaLid", () => {
+  it("pega o número da resposta do WAHA", () => {
+    expect(telefoneDaRespostaLid({ lid: "129@lid", pn: "5585999990000@c.us" })).toBe(
+      "5585999990000",
+    );
+  });
+  it.each([null, {}, { pn: null }, { pn: "abc@c.us" }, { pn: "123@c.us" }])(
+    "devolve null para %j",
+    (r) => {
+      expect(telefoneDaRespostaLid(r)).toBeNull();
+    },
+  );
 });

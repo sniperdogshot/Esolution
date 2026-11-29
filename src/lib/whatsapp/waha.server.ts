@@ -6,7 +6,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { processarMensagem, textoAvisoEspecialista } from "./bot";
 import { marcarMensagemNova, repo } from "./db.server";
-import { lerMensagemWaha } from "./waha";
+import { lerMensagemWaha, telefoneDaRespostaLid } from "./waha";
 
 const env = (k: string) => process.env[k] ?? "";
 
@@ -58,6 +58,27 @@ export async function enviarTexto(chatId: string, texto: string): Promise<boolea
   }
 }
 
+/**
+ * O WhatsApp às vezes esconde o número e manda um código "@lid". O WAHA sabe converter
+ * esse código no telefone real; se não conseguir, seguimos com o código (o robô funciona igual).
+ */
+async function telefoneReal(chatId: string, fallback: string): Promise<string> {
+  if (!chatId.endsWith("@lid")) return fallback;
+  const base = env("WAHA_URL").replace(/\/+$/, "");
+  const sessao = env("WAHA_SESSION") || "default";
+  try {
+    const r = await fetch(`${base}/api/${sessao}/lids/${encodeURIComponent(chatId)}`, {
+      headers: { "X-Api-Key": env("WAHA_API_KEY") },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (r.ok) return telefoneDaRespostaLid(await r.json()) ?? fallback;
+    console.warn(`[waha] Não consegui converter o @lid (${r.status})`);
+  } catch (e) {
+    console.warn("[waha] Falha ao converter o @lid:", e);
+  }
+  return fallback;
+}
+
 /** Processa um aviso do WAHA. Erros ficam no log; o WAHA recebe 200 de qualquer jeito. */
 export async function tratarWebhookWaha(corpo: unknown) {
   const m = lerMensagemWaha(corpo, env("WAHA_SESSION") || "default");
@@ -65,7 +86,8 @@ export async function tratarWebhookWaha(corpo: unknown) {
   try {
     if (!(await marcarMensagemNova(m.id))) return; // aviso repetido
 
-    const { resposta, leadFinalizado } = await processarMensagem(repo, m.telefone, m.texto);
+    const telefone = await telefoneReal(m.chatId, m.telefone);
+    const { resposta, leadFinalizado } = await processarMensagem(repo, telefone, m.texto);
     if (resposta) await enviarTexto(m.chatId, resposta);
 
     // Aviso no grupo da equipe (id do grupo termina em @g.us).

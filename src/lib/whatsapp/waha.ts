@@ -48,3 +48,14 @@ export function lerMensagemWaha(corpo: unknown, sessao = "default"): MensagemRec
   const telefone = chatId.endsWith("@c.us") ? chatId.slice(0, -"@c.us".length) : chatId;
   return { id, chatId, telefone, texto };
 }
+
+/**
+ * Resposta de GET /api/{sessao}/lids/{lid} → número do contato (só dígitos), ou null.
+ * Ex.: {"lid":"129…@lid","pn":"5585999990000@c.us"} → "5585999990000"
+ */
+export function telefoneDaRespostaLid(resposta: unknown): string | null {
+  const pn = (resposta as { pn?: unknown } | null)?.pn;
+  if (typeof pn !== "string") return null;
+  const digitos = pn.replace(/@.*$/, "");
+  return /^\d{10,15}$/.test(digitos) ? digitos : null;
+}
