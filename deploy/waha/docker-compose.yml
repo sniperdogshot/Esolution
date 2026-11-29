@@ -1,0 +1,35 @@
+# WAHA (WhatsApp HTTP API) + Caddy (HTTPS automático) para o robô da Esolution.
+# Instalação: veja deploy/waha/LEIAME.md (o script instalar.sh cria o .env e sobe tudo).
+services:
+  waha:
+    image: devlikeapro/waha:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # GOWS: motor leve, sem navegador (cabe em servidor de 1-2 GB de RAM)
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WHATSAPP_START_SESSION: default
+      # Cada mensagem recebida é enviada para o site (o robô responde de lá)
+      WHATSAPP_HOOK_EVENTS: message
+    volumes:
+      # A conexão com o WhatsApp fica salva aqui: reiniciar não pede QR de novo
+      - ./sessions:/app/.sessions
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WAHA_DOMINIO: ${WAHA_DOMINIO}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - waha
+
+volumes:
+  caddy_data:

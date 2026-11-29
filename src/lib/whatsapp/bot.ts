@@ -1,3 +1,5 @@
+import { SITE } from "../constants";
+
 // Conversa do robô do WhatsApp (porta fiel do antigo robô em Python, que está no histórico do Git).
 // Não fala com banco nem com a Meta diretamente: recebe um "repositório" e devolve a resposta.
 // Assim dá para testar a conversa inteira sem servidor.
@@ -60,8 +62,8 @@ const MSG = {
   finalizado:
     "Perfeito! ☀️\n\n" +
     "Obrigado pelas informações.\n\n" +
-    "Vou chamar o especialista responsável para dar continuidade " +
-    "e combinar a visita técnica com você, tá?",
+    "Vou passar para o especialista responsável. Ele vai te chamar " +
+    "aqui no WhatsApp, pelo número dele, para combinar a visita técnica, tá?",
   jaRegistrado:
     "Seu atendimento já foi registrado. ☀️\n\n" +
     "O especialista responsável dará continuidade ao seu atendimento.",
@@ -183,6 +185,11 @@ export async function processarMensagem(
   }
 }
 
+/** Texto que já vem escrito quando o especialista abre a conversa pelo link do aviso. */
+export const MENSAGEM_ESPECIALISTA =
+  "Olá! Aqui é da Esolution Engenharia ☀️ Recebi seu pedido de orçamento de energia solar " +
+  "pelo nosso WhatsApp e vou dar continuidade ao seu atendimento.";
+
 /** Texto do aviso para o especialista quando um lead termina. */
 export function textoAvisoEspecialista(a: Atendimento): string {
   let aumento = a.aumento_consumo || "-";
@@ -191,11 +198,16 @@ export function textoAvisoEspecialista(a: Atendimento): string {
     a.valor_conta === null
       ? "-"
       : `R$ ${a.valor_conta.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+  // Alguns contatos chegam sem o número visível (identificador "@lid" do WhatsApp).
+  const temNumero = /^\d+$/.test(a.telefone);
   return (
     "Novo lead pelo WhatsApp ☀️\n\n" +
-    `Telefone: +${a.telefone}\n` +
+    (temNumero
+      ? `Telefone: +${a.telefone}\n`
+      : "Telefone: (não visível; veja a conversa no celular)\n") +
     `Conta de luz: ${conta}\n` +
     `Vai aumentar o consumo: ${aumento}\n` +
-    `Cidade: ${a.cidade ?? "-"}`
+    `Cidade: ${a.cidade ?? "-"}` +
+    (temNumero ? `\n\nResponder pelo seu WhatsApp: ${SITE}/atender/${a.telefone}` : "")
   );
 }
