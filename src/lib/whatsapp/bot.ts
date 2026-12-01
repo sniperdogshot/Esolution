@@ -35,9 +35,8 @@ export const DIAS_PARA_REINICIAR = 30;
 export const SAUDACAO =
   "Esolution Engenharia\n\n" +
   "Olá, tudo bem? 👋 " +
-  "Aqui é a Esolution Engenharia ☀️\n\n" +
   "Recebemos sua solicitação de orçamento " +
-  "de energia solar.\n\n" +
+  "de painel solar.\n\n" +
   "Qual é o valor médio da sua conta de luz?";
 
 const MSG = {
